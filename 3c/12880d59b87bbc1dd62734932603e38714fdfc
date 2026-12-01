@@ -1,0 +1,180 @@
+projects/electron/src/app/features/project/combined-team-import-page/conflict-review.spec.ts
+  s_df251f66e4898f::t_2b29ee330fecfb 2-193
+  s_df251f66e4898f::t_fdd2080852ce3d 1
+projects/electron/src/app/features/project/combined-team-import-page/source-selection.testing.ts
+  s_91dc78ff11f8a9::t_78a9ccd68241ea 117-137
+  s_91dc78ff11f8a9::t_8af0edb3d92f1b 57,194-200
+  s_91dc78ff11f8a9::t_c494d11a402940 95-96,116
+  s_df251f66e4898f::t_6fd10b721ac8fd 2-18,20-24,26,28,35-56,58-94,97-115,145-153,155-159,161-170,172-188
+  s_91dc78ff11f8a9::t_199e87466e022d 1,19,25,27,29-34,138-144,154,160,171,189-193
+projects/electron/src/app/features/project/combined-team-import-page/league-selection.spec.ts
+  s_df251f66e4898f::t_2b29ee330fecfb 1-16,18-20,22,29-94,101-203
+  s_df251f66e4898f::t_6fd10b721ac8fd 17
+  s_df251f66e4898f::t_8df6ff3c8f5137 23-28,95-100
+  s_df251f66e4898f::t_07d89f0962768f 21,204-206
+projects/electron/src/app/features/project/combined-team-import-page/player-alignment.testing.ts
+  s_91dc78ff11f8a9::t_c494d11a402940 49-68
+  s_df251f66e4898f::t_2b29ee330fecfb 1-6,9-10,41-48
+  s_df251f66e4898f::t_8df6ff3c8f5137 7,11-40
+  s_df251f66e4898f::t_6fd10b721ac8fd 8
+  s_91dc78ff11f8a9::t_78a9ccd68241ea 69-129
+projects/electron/src/app/features/project/combined-team-import-page/combined-team-import.testing.ts
+  s_df251f66e4898f::t_8df6ff3c8f5137 15,53,150-172,183
+  s_df251f66e4898f::t_2b29ee330fecfb 1-14,16-31,33-41,43-52,54-149,175,178-182
+  s_df251f66e4898f::t_64feff1e18fe78 32,42,173-174,176-177
+projects/electron/src/app/features/project/combined-team-import-page/conflict-review.testing.ts
+  s_91dc78ff11f8a9::t_c494d11a402940 77-90
+  s_df251f66e4898f::t_6fd10b721ac8fd 11
+  s_df251f66e4898f::t_2b29ee330fecfb 1-10,12-21,48-50,52-72,76,96-145,149,156-158,162-170,172-176,178-180,182-185,193-198
+  s_df251f66e4898f::t_8df6ff3c8f5137 22-47,159-160
+  s_91dc78ff11f8a9::t_78a9ccd68241ea 91-95,154
+  s_91dc78ff11f8a9::t_530925530e05fa 51,73-75,146-148,150-153,155,161,171,177,181,186-192
+projects/electron/src/app/features/project/export-page/export-page.spec.ts
+  s_91dc78ff11f8a9::t_8502849240681a 187,232,265,307,378-390,407-408,424,448-487,695-705,712,739-744
+  s_df251f66e4898f::t_31f5b3bfae67e5 84,93-111,116,119,122-123,125-127,144-145,147,150,153,157-186,188-191,193,412-423,425-445,498-499,501-503,516-565,575-576,583-584,590-592,602-620,632-680,689-694,706-708,710,713-732,734-735,738,753-757,761-803
+  s_df251f66e4898f::t_93adbc811bfad3 85-92,410-411,446-447,489-497,500,504-515,566-574,577-582,585-589,593-601,621-631,681-688,745-752,804
+  s_91dc78ff11f8a9::t_6f21169a271d30 377,709,711,733,736-737,758-760
+projects/electron/src/app/features/project/combined-team-import-page/combined-team-import-page.spec.ts
+  s_df251f66e4898f::t_8df6ff3c8f5137 21,37-40
+  s_df251f66e4898f::t_2b29ee330fecfb 12,42
+  s_df251f66e4898f::t_65425bf16a864b 9-10,36,41
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.ts
+  s_91dc78ff11f8a9::t_5050167219bfdb 345,371-374,376-377,721,741-766,804,826-838
+  s_91dc78ff11f8a9::t_12e19a1ee591fa 346-352
+  s_91dc78ff11f8a9::t_07b5b4cded21c6 323-326,357,361-363,369,378-379,579,583,603-636,770-779,784,792,839
+  s_91dc78ff11f8a9::t_3f1af6b9ad8d4c 33,782
+  s_df251f66e4898f::t_a4f984f87ad71e 18,283-301,303-312,314-316,318-322,327-344,353-356,358-360,364-368
+  s_91dc78ff11f8a9::t_045db7c89e4fd7 370,637,840
+projects/electron/src/app/features/project/combined-team-import-page/player-alignment.spec.ts
+  s_df251f66e4898f::t_2b29ee330fecfb 1-170
+projects/electron/src/app/features/project/combined-team-import-page/player-summary.spec.ts
+  s_91dc78ff11f8a9::t_c494d11a402940 29-82,96
+  s_91dc78ff11f8a9::t_78a9ccd68241ea 83-95
+  s_91dc78ff11f8a9::t_a6900b79abf862 1-28
+projects/electron/src/app/features/project/combined-team-import-page/automatic-matching.spec.ts
+  s_df251f66e4898f::t_6fd10b721ac8fd 15-21
+  s_91dc78ff11f8a9::t_7ec9c5916041d9 25,55,185,191,200,203-230,236,241,246,251,259-260
+  s_df251f66e4898f::t_8df6ff3c8f5137 93-117
+  s_91dc78ff11f8a9::t_ccce95b24c9f4e 1-14,22-24,26-54,56-92,118-184,186-190,192-199,201-202,231-235,237-240,242-245,247-250,252-258
+projects/electron/src/app/features/project/combined-team-import-page/combined-team-import-page.ts
+  s_91dc78ff11f8a9::t_3f1af6b9ad8d4c 742-743,1048-1049,1103-1105,1116,1118-1122,1427-1437,1472-1473,1479-1483
+  s_91dc78ff11f8a9::t_8af0edb3d92f1b 1062-1100
+  s_91dc78ff11f8a9::t_12e19a1ee591fa 1343-1350,1419-1420,1464-1465,1468-1469,1477-1478
+  s_df251f66e4898f::t_a4f984f87ad71e 1007-1014,1017,1019-1034
+  s_91dc78ff11f8a9::t_78a9ccd68241ea 513-517,1327-1329,1359,1361-1418,1421-1426
+  s_91dc78ff11f8a9::t_601778030dc4d0 1484
+projects/electron/src/app/features/project/combined-team-import-page/source-selection.spec.ts
+  s_df251f66e4898f::t_6fd10b721ac8fd 8-18,22-29,89-272
+  s_df251f66e4898f::t_2b29ee330fecfb 1-7,19-21,30-41,48-59,61-88
+  s_df251f66e4898f::t_8df6ff3c8f5137 42-47,60
+projects/electron/electron/database-combination-candidates.test.ts
+  s_df251f66e4898f::t_83ea523be86a91 1-213
+projects/electron/electron/database-combined-deletion.test.ts
+  s_df251f66e4898f::t_d467bd28b51c77 1-271
+projects/electron/electron/database-combined-filters.test.ts
+  s_df251f66e4898f::t_520f4dd50158c1 1-319
+projects/electron/electron/database-country-filters.test.ts
+  s_df251f66e4898f::t_c151eee8308048 1-338
+projects/electron/electron/database-country-updates.test.ts
+  s_df251f66e4898f::t_5a882e0975694a 1-370
+projects/electron/electron/database-custom-badges.test.ts
+  s_df251f66e4898f::t_5b429560bc6c91 1-285
+projects/electron/electron/database-filters.test.ts
+  s_df251f66e4898f::t_6d4592f6e147b7 1,3,5-6
+projects/electron/electron/database-league-deletion.test.ts
+  s_df251f66e4898f::t_ef792fe302577a 1-287
+projects/electron/electron/database-parent-filters.test.ts
+  s_df251f66e4898f::t_ebd760ea9020fc 1-484
+projects/electron/electron/database-preferences-and-projects.test.ts
+  s_df251f66e4898f::t_96a9fc57305522 2,6,9-10
+projects/electron/electron/database-project-deletion.test.ts
+  s_df251f66e4898f::t_94afb16fda27c9 1-358
+projects/electron/electron/database-provider-identity.test.ts
+  s_df251f66e4898f::t_6eb5040885cf74 1-521
+projects/electron/electron/database-source-identity.test.ts
+  s_df251f66e4898f::t_8aeced4fa6a465 1-619
+projects/electron/electron/database-synchronization-policies.test.ts
+  s_df251f66e4898f::t_459eeff7709bb0 1-384
+projects/electron/electron/database-synchronization.test.ts
+  s_df251f66e4898f::t_6ed808311c5b98 1,4,7-8
+projects/electron/electron/database-team-combination.test.ts
+  s_df251f66e4898f::t_e92736744ba7ed 1-422
+projects/electron/electron/database.test.ts
+  s_df251f66e4898f::t_a98b82b42722ef 2,5,7-8
+projects/electron/electron/ipc.test.ts
+  s_df251f66e4898f::t_faa46a1dfa3318 45,47-54,293-814
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.filters.testing.ts
+  s_df251f66e4898f::t_68e11f22c0e7b4 1-36
+projects/electron/electron/database.testing.ts
+  s_df251f66e4898f::t_fab3a71ae80757 1-29
+projects/electron/src/app/features/project/combined-entity-page/combined-entity-page.badges.spec.ts
+  s_df251f66e4898f::t_a435a47d704caa 1-82
+projects/electron/src/app/features/project/combined-entity-page/combined-entity-page.deletion.spec.ts
+  s_df251f66e4898f::t_2969463d82f8df 1-256
+projects/electron/src/app/features/project/combined-entity-page/combined-entity-page.filter-preferences.spec.ts
+  s_df251f66e4898f::t_8432ad86f9419b 1-309
+projects/electron/src/app/features/project/combined-entity-page/combined-entity-page.filters.spec.ts
+  s_df251f66e4898f::t_b1004c527c3f13 1-353
+projects/electron/src/app/features/project/combined-entity-page/combined-entity-page.metadata.spec.ts
+  s_df251f66e4898f::t_6b79329100ea41 1-262
+projects/electron/src/app/features/project/combined-entity-page/combined-entity-page.spec.ts
+  s_df251f66e4898f::t_f994ebf8cf27e0 10,12-20
+projects/electron/src/app/features/project/combined-entity-page/combined-entity-page.testing.ts
+  s_df251f66e4898f::t_916e37493c72b9 1-272
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.badges.spec.ts
+  s_df251f66e4898f::t_df850d0fe9b0b0 1-323
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.filter-accessibility.spec.ts
+  s_df251f66e4898f::t_b4acbfde919d99 1-99
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.filter-normalization.spec.ts
+  s_df251f66e4898f::t_78cd47c8bffd4d 1-273
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.filters.spec.ts
+  s_df251f66e4898f::t_2d038a19907b27 9,11
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.league-actions.spec.ts
+  s_df251f66e4898f::t_4af62f00627b6e 1-358
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.player-filters.spec.ts
+  s_df251f66e4898f::t_ba74309fb58010 1-226
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.preferences.spec.ts
+  s_df251f66e4898f::t_d0a3c881fae451 1-494
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.row-actions.spec.ts
+  s_df251f66e4898f::t_c6f496a1c17bc2 1-296
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.spec.ts
+  s_df251f66e4898f::t_60cd242517ad50 6,8-15
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.team-actions.spec.ts
+  s_df251f66e4898f::t_21c14a5fb8f2c9 1-212
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.team-deletion.spec.ts
+  s_df251f66e4898f::t_a9babc80cc68dc 1-132
+projects/electron/src/app/features/project/entity-table-page/entity-table-page.testing.ts
+  s_df251f66e4898f::t_36c1766f929737 1-254
+projects/electron/src/app/features/project/import-page/import-page.review.spec.ts
+  s_df251f66e4898f::t_66a78890bec7d3 1-171
+projects/electron/src/app/features/project/import-page/import-page.spec.ts
+  s_df251f66e4898f::t_8e209a48fd085f 2-3,9-10,12
+projects/electron/src/app/features/project/import-page/import-page.testing.ts
+  s_df251f66e4898f::t_5a25c367e8d4fb 1-105
+projects/electron/src/app/features/project/import-page/import-page.validation.spec.ts
+  s_df251f66e4898f::t_8e6660ad9954b8 1-281
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3c12880d59b87bbc1dd62734932603e38714fdfc",
+  "prompts": {},
+  "sessions": {
+    "s_91dc78ff11f8a9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2325e-5c7f-7dd1-ba05-29ddc9849880",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    },
+    "s_df251f66e4898f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a231d4-dccd-77a0-b590-c54da68ed18b",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
