@@ -30,37 +30,24 @@ import {
   type NationalityFilterOption,
   type PageRequest,
   type Player,
-  type PlayerFoot,
-  type PlayerPosition,
-  type PlayerPositionDetail,
   type Team,
   isSourceName,
   leagueTiers,
-  playerPositionDetails,
-  sourceLabels,
 } from '../../../../../shared/contracts';
-import type { CustomBadge } from '../../../../../shared/custom-badge';
 import {
   type EntityStatus,
   type EntityStatusSettings,
-  deriveEntityStatuses,
   isEntityStatus,
   normalizeEntityStatus,
 } from '../../../../../shared/entity-status';
-import { findFootballCountryByCode3 } from '../../../../../shared/football-countries';
-import { formatReferenceDate } from '../../../../../shared/reference-date';
-import {
-  formatEuroCurrency,
-  formatUiNumber,
-  formatUiTimestamp,
-} from '../../../../../shared/ui-format';
+import { formatUiNumber } from '../../../../../shared/ui-format';
 import { DesktopApi } from '../../../core/desktop-api';
 import { EntityStatusSettingsService } from '../../../core/entity-status-settings.service';
 import { CountryFlag } from '../../../shared/country-flag/country-flag';
 import { CustomBadge as CustomBadgeView } from '../../../shared/custom-badge/custom-badge';
 import { EntityStatusBadge } from '../../../shared/entity-status-badge/entity-status-badge';
 import { PageHeader } from '../../../shared/page-header/page-header';
-import { PositionBadge, positionBadgeDetails } from '../../../shared/position-badge/position-badge';
+import { PositionBadge } from '../../../shared/position-badge/position-badge';
 import { PositionDetailBadge } from '../../../shared/position-detail-badge/position-detail-badge';
 import { SetHasPipe } from '../../../shared/template-value-pipes';
 import {
@@ -103,7 +90,15 @@ import {
   type ManageCustomBadgesDialogValue,
 } from '../manage-custom-badges-dialog/manage-custom-badges-dialog';
 import { EntityColumnPreferences } from './entity-column-preferences';
+import {
+  type DisplayRow,
+  isPlayerFoot,
+  isPlayerPosition,
+  isPlayerPositionDetail,
+  toEntityDisplayRow,
+} from './entity-display-row';
 import { EntityFilterPreferences } from './entity-filter-preferences';
+import { entityFilterQuery } from './entity-filter-query';
 import {
   type EntityColumnDefinition,
   type EntityColumnKey,
@@ -114,25 +109,7 @@ import {
   visibleColumnsFromPreference,
 } from './entity-table-columns';
 
-interface DisplayRow {
-  id: string;
-  entity: Entity;
-  statuses: readonly EntityStatus[];
-  customBadges: readonly CustomBadge[];
-  countryCode?: string;
-  position?: PlayerPosition;
-  positionDetail?: PlayerPositionDetail;
-  sourceLabel?: string;
-  sourceUrl?: string;
-  cells: Record<string, string | number | undefined>;
-}
-
 type SelectableEntityKind = EntityKind;
-
-const footLabels: Record<PlayerFoot, string> = {
-  LEFT: 'Left',
-  RIGHT: 'Right',
-};
 
 const entityHeadings: Record<EntityKind, string> = {
   leagues: 'Leagues',
@@ -140,9 +117,6 @@ const entityHeadings: Record<EntityKind, string> = {
   players: 'Players',
 };
 
-const playerDateColumns = new Set(['birthdate', 'joined', 'contractExpires']);
-const timestampColumns = new Set(['createdAt', 'updatedAt']);
-const quantityColumns = new Set(['playerCount', 'teamCount']);
 const filterQueryParameters: Record<EntityKind, readonly string[]> = {
   leagues: ['sourceName', 'badge', 'country', 'season', 'tier', 'noTier'],
   teams: ['sourceName', 'badge', 'leagueId', 'noLeague', 'country', 'season'],
@@ -162,20 +136,12 @@ function uniqueIds(values: readonly unknown[]): string[] {
   ];
 }
 
-function isPlayerPosition(value: unknown): value is PlayerPosition {
-  return typeof value === 'string' && value in positionBadgeDetails;
-}
-
 function isLeagueTier(value: unknown): value is number {
   return (
     typeof value === 'number' &&
     Number.isInteger(value) &&
     (leagueTiers as readonly number[]).includes(value)
   );
-}
-
-function isPlayerPositionDetail(value: unknown): value is PlayerPositionDetail {
-  return typeof value === 'string' && playerPositionDetails.includes(value as PlayerPositionDetail);
 }
 
 function normalizeFilterOptions(options: EntityFilterOptions): EntityFilterOptions {
@@ -187,14 +153,6 @@ function normalizeFilterOptions(options: EntityFilterOptions): EntityFilterOptio
       typeof nationality === 'string' ? { name: nationality } : nationality,
     ),
   };
-}
-
-function isPlayerFoot(value: unknown): value is PlayerFoot {
-  return typeof value === 'string' && value in footLabels;
-}
-
-function isHttpsUrl(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith('https://');
 }
 
 @Component({
@@ -974,28 +932,7 @@ export class EntityTablePage {
     this.pageIndex.set(0);
     const entity = this.entity();
     if (persist) this.filterPreferences.save(this.projectId, entity, filters);
-    const queryParams = {
-      sourceName: filters.sourceNames.length ? [...filters.sourceNames] : null,
-      badge:
-        filters.statuses.length || filters.customBadgeIds.length
-          ? [...filters.statuses, ...filters.customBadgeIds]
-          : null,
-      leagueId: entity === 'teams' && filters.parentIds.length ? [...filters.parentIds] : null,
-      noLeague: entity === 'teams' && filters.includeTeamsWithoutLeague ? ('true' as const) : null,
-      tier: entity === 'leagues' && filters.tiers.length ? [...filters.tiers] : null,
-      noTier: entity === 'leagues' && filters.includeLeaguesWithoutTier ? ('true' as const) : null,
-      teamId: entity === 'players' && filters.parentIds.length ? [...filters.parentIds] : null,
-      season: entity !== 'players' && filters.seasons.length ? [...filters.seasons] : null,
-      country: entity !== 'players' && filters.countries.length ? [...filters.countries] : null,
-      nationality:
-        entity === 'players' && filters.nationalities.length ? [...filters.nationalities] : null,
-      position: entity === 'players' && filters.positions.length ? [...filters.positions] : null,
-      positionDetail:
-        entity === 'players' && filters.positionDetails.length
-          ? [...filters.positionDetails]
-          : null,
-      foot: entity === 'players' && filters.feet.length ? [...filters.feet] : null,
-    };
+    const queryParams = entityFilterQuery(entity, filters);
     return this.router.navigate([], {
       relativeTo: this.route,
       queryParams,
@@ -1066,58 +1003,12 @@ export class EntityTablePage {
     now: Date,
     statusSettings: EntityStatusSettings,
   ): DisplayRow {
-    const record = entity as unknown as Record<string, unknown>;
-    const cells: Record<string, string | number | undefined> = {};
-    for (const { key: column } of this.columnDefinitions()) {
-      const value =
-        column === 'leagueCountry' || column === 'teamCountry'
-          ? record['countryName']
-          : record[column];
-      if (timestampColumns.has(column) && typeof value === 'string')
-        cells[column] = formatUiTimestamp(value);
-      else if (playerDateColumns.has(column) && typeof value === 'string')
-        cells[column] = formatReferenceDate(value);
-      else if (column === 'position' && isPlayerPosition(value))
-        cells[column] = positionBadgeDetails[value].abbreviation;
-      else if (column === 'sourceName' && isSourceName(value)) cells[column] = sourceLabels[value];
-      else if (column === 'foot' && isPlayerFoot(value)) cells[column] = footLabels[value];
-      else if (column === 'height' && typeof value === 'number')
-        cells[column] = `${formatUiNumber(value)} cm`;
-      else if (column === 'weight' && typeof value === 'number')
-        cells[column] = `${formatUiNumber(value)} kg`;
-      else if (column === 'marketValue' && typeof value === 'number') {
-        cells[column] = formatEuroCurrency(value);
-      } else if (quantityColumns.has(column) && typeof value === 'number') {
-        cells[column] = formatUiNumber(value);
-      } else if (typeof value === 'string' || typeof value === 'number') {
-        cells[column] = value;
-      } else if (typeof value === 'boolean') {
-        cells[column] = String(value);
-      } else {
-        cells[column] = undefined;
-      }
-    }
-    return {
-      id: entity.id,
-      entity,
-      statuses: deriveEntityStatuses(entity, this.referenceDate(), now, statusSettings),
-      customBadges: entity.customBadges ?? [],
-      countryCode:
-        typeof record['countryCode3'] === 'string'
-          ? findFootballCountryByCode3(record['countryCode3'])?.flagCode
-          : typeof record['countryCode2'] === 'string'
-            ? record['countryCode2']
-            : undefined,
-      position: isPlayerPosition(record['position']) ? record['position'] : undefined,
-      positionDetail: isPlayerPositionDetail(record['positionDetail'])
-        ? record['positionDetail']
-        : undefined,
-      sourceLabel: isSourceName(record['sourceName'])
-        ? sourceLabels[record['sourceName']]
-        : undefined,
-      sourceUrl: isHttpsUrl(record['sourceUrl']) ? record['sourceUrl'] : undefined,
-      cells,
-    };
+    return toEntityDisplayRow(entity, {
+      columns: this.columnDefinitions(),
+      referenceDate: this.referenceDate(),
+      now,
+      statusSettings,
+    });
   }
 
   private openCustomBadgesDialog(rows: readonly DisplayRow[]): void {

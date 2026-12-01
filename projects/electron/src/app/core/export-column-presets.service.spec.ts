@@ -252,4 +252,83 @@ describe('ExportColumnPresetsService', () => {
     expect(window.localStorage.getItem(EXPORT_COLUMN_PRESETS_STORAGE_KEY)).not.toBeNull();
     expect(service.error()).toBeTruthy();
   });
+  it.each(['visibility', 'fieldNames'] as const)(
+    'retains legacy presets when reading %s fails without writing over unread data',
+    async (family) => {
+      window.localStorage.setItem(
+        EXPORT_COLUMN_PRESETS_STORAGE_KEY,
+        JSON.stringify({
+          version: 1,
+          presets: [{ id: 'custom-offline', name: 'Offline', columns: defaultExportColumns() }],
+        }),
+      );
+      const failedRead =
+        family === 'visibility' ? api.getExportVisibilityPresets : api.getExportFieldNamePresets;
+      failedRead.mockResolvedValue({
+        ok: false,
+        error: { code: 'DATABASE', message: 'Unavailable' },
+      });
+
+      const service = await createService();
+
+      expect(service.visibilityPresets().at(-1)?.name).toBe('Offline');
+      expect(service.fieldNamePresets().at(-1)?.name).toBe('Offline');
+      const protectedWrite =
+        family === 'visibility'
+          ? api.updateExportVisibilityPresets
+          : api.updateExportFieldNamePresets;
+      expect(protectedWrite).not.toHaveBeenCalled();
+      expect(window.localStorage.getItem(EXPORT_COLUMN_PRESETS_STORAGE_KEY)).not.toBeNull();
+      expect(service.error()).toBeTruthy();
+    },
+  );
+
+  it('protects built-ins and rejects missing presets, invalid names, and invalid payloads', async () => {
+    const service = await createService();
+    api.updateExportVisibilityPresets.mockClear();
+    api.updateExportFieldNamePresets.mockClear();
+
+    expect(await service.updateVisibility('default', 'Renamed', defaultExportColumns())).toBe(
+      false,
+    );
+    expect(
+      await service.updateFieldNames('camel-case', 'Renamed', camelCaseExportFieldNames()),
+    ).toBe(false);
+    expect(
+      await service.updateVisibility('custom-missing', 'Missing', defaultExportColumns()),
+    ).toBe(false);
+    expect(await service.deleteFieldNames('snake-case')).toBe(false);
+    expect(await service.createVisibility('   ', defaultExportColumns())).toBeUndefined();
+    expect(
+      await service.createFieldNames('x'.repeat(61), camelCaseExportFieldNames()),
+    ).toBeUndefined();
+    expect(
+      await service.createVisibility('Invalid', { ...defaultExportColumns(), leagues: [] }),
+    ).toBeUndefined();
+    const invalidNames = camelCaseExportFieldNames();
+    invalidNames.leagues[0].outputName = 'invalid name';
+    expect(await service.createFieldNames('Invalid', invalidNames)).toBeUndefined();
+    expect(api.updateExportVisibilityPresets).not.toHaveBeenCalled();
+    expect(api.updateExportFieldNamePresets).not.toHaveBeenCalled();
+  });
+
+  it('keeps state on failed writes and returns presets isolated from caller mutations', async () => {
+    const service = await createService();
+    const columns = defaultExportColumns();
+    const created = await service.createVisibility('Original', columns);
+    if (!created) throw new Error('Preset creation failed.');
+    columns.leagues.length = 0;
+    created.columns.leagues.length = 0;
+    expect(service.visibilityPresets().at(-1)?.columns.leagues).toEqual(
+      defaultExportColumns().leagues,
+    );
+    api.updateExportVisibilityPresets.mockResolvedValue({
+      ok: false,
+      error: { code: 'DATABASE', message: 'Write failed' },
+    });
+    expect(await service.updateVisibility(created.id, 'Changed', fullExportColumns())).toBe(false);
+    expect(await service.deleteVisibility(created.id)).toBe(false);
+    expect(service.visibilityPresets().at(-1)?.name).toBe('Original');
+    expect(service.error()).toBe('Write failed');
+  });
 });
