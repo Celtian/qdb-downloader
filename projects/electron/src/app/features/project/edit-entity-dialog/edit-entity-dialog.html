@@ -72,8 +72,7 @@
       <mat-label>{{ sourceLabel }} source ID</mat-label>
       <input matInput autocomplete="off" [formField]="metadataForm.sourceId" />
       <mat-hint
-        >Enter only the Source ID, e.g. <strong>{{ sourceIdExample }}</strong
-        >.</mat-hint
+        >Enter only the Source ID, e.g. <strong>{{ sourceIdExample }}</strong>.</mat-hint
       >
       @if (metadataForm.sourceId().touched() && metadataForm.sourceId().invalid()) {
         <mat-error>{{ metadataForm.sourceId().errors()[0]?.message }}</mat-error>

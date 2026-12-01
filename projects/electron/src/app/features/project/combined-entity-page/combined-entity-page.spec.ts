@@ -155,8 +155,9 @@ const renderPage = async (
   initialQuery: Record<string, string | readonly string[]> = {},
 ) => {
   const api = {
+    // Keep the request parameter so mock calls retain the API argument type.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     listCombinedEntities: vi.fn((request: CombinedPageRequest) => {
-      void request;
       if (loadError) {
         return Promise.resolve({
           ok: false as const,

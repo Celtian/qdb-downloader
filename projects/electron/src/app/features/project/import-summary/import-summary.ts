@@ -41,6 +41,8 @@ export class ImportSummary {
   readonly details = input.required<ImportSummaryDetails>();
   readonly preview = input.required<ImportPreview>();
   readonly request = input.required<CommitImportRequest>();
+  // The parent applies these requested changes; the input remains parent-controlled.
+  // eslint-disable-next-line @angular-eslint/prefer-signal-model
   readonly mergeOptions = input.required<MergeImportOptions>();
   readonly busy = input(false);
   readonly mergeOptionsChange = output<MergeImportOptions>();

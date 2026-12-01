@@ -103,8 +103,8 @@
         <ul class="my-3 grid gap-2 ps-5">
           @for (conflict of preview().conflicts.teamLeagueConflicts; track conflict.sourceId) {
             <li>
-              <strong>{{ conflict.name }}</strong
-              ><span class="block text-sm text-on-surface-variant"
+              <strong>{{ conflict.name }}</strong><span
+                class="block text-sm text-on-surface-variant"
                 >{{ sourceLabels[conflict.sourceName] }} ·
                 {{ conflict.currentParents | arrayJoin: ', ' }} →
                 {{ conflict.incomingParent }}</span
@@ -140,8 +140,8 @@
         <ul class="my-3 grid gap-2 ps-5">
           @for (conflict of preview().conflicts.playerTeamConflicts; track conflict.sourceId) {
             <li>
-              <strong>{{ conflict.name }}</strong
-              ><span class="block text-sm text-on-surface-variant"
+              <strong>{{ conflict.name }}</strong><span
+                class="block text-sm text-on-surface-variant"
                 >{{ sourceLabels[conflict.sourceName] }} ·
                 {{ conflict.currentParents | arrayJoin: ', ' }} →
                 {{ conflict.incomingParent }}</span
@@ -225,8 +225,7 @@
       <ul class="my-3 grid gap-2 ps-5">
         @for (conflict of preview().conflicts.teamLeagueConflicts; track conflict.sourceId) {
           <li>
-            <strong>{{ conflict.name }}</strong
-            ><span class="block text-sm text-on-surface-variant"
+            <strong>{{ conflict.name }}</strong><span class="block text-sm text-on-surface-variant"
               >{{ sourceLabels[conflict.sourceName] }} ·
               {{ conflict.currentParents | arrayJoin: ', ' }} → {{ conflict.incomingParent }}</span
             >
@@ -234,8 +233,7 @@
         }
         @for (conflict of preview().conflicts.playerTeamConflicts; track conflict.sourceId) {
           <li>
-            <strong>{{ conflict.name }}</strong
-            ><span class="block text-sm text-on-surface-variant"
+            <strong>{{ conflict.name }}</strong><span class="block text-sm text-on-surface-variant"
               >{{ sourceLabels[conflict.sourceName] }} ·
               {{ conflict.currentParents | arrayJoin: ', ' }} → {{ conflict.incomingParent }}</span
             >
