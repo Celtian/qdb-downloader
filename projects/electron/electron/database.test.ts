@@ -42,6 +42,34 @@ afterEach(() => {
 });
 
 describe('SnapshotDatabase', () => {
+  test('records each migration once and preserves data when reopening the database', () => {
+    const path = createDatabasePath();
+    const database = new SnapshotDatabase(path);
+    const project = database.createProject({ name: 'Reopen', referenceDate: '2026-07-01' });
+    database.close();
+    const readHistory = () => {
+      const connection = new DatabaseSync(path);
+      try {
+        return connection
+          .prepare('SELECT version, applied_at FROM schema_migrations ORDER BY version')
+          .all();
+      } finally {
+        connection.close();
+      }
+    };
+    const history = readHistory();
+    expect(history.map((row) => row['version'])).toEqual(
+      Array.from({ length: 13 }, (_, index) => index + 1),
+    );
+    const reopened = new SnapshotDatabase(path);
+    try {
+      expect(reopened.getProjectSummary(project.id)).toMatchObject({ name: 'Reopen' });
+    } finally {
+      reopened.close();
+    }
+    expect(readHistory()).toEqual(history);
+  });
+
   test('transactionally migrates the legacy schema and preserves IDs, links, dates, and seasons', () => {
     const path = createDatabasePath();
     const legacyDatabase = new DatabaseSync(path);

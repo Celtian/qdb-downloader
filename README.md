@@ -47,7 +47,7 @@ packaging icon. Update the canonical artwork there before refreshing these asset
 
 ## 📋 Prerequisites
 
-- [Bun](https://bun.sh/) 1.3.14.
+- [Bun](https://bun.sh/) 1.4.5.
 - Node.js 24.18 or newer, but earlier than Node.js 25, for Node-runtime desktop tooling and tests.
 - WSLg when developing inside WSL.
 

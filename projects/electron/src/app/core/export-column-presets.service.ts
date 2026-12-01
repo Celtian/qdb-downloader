@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Service, computed, inject, signal } from '@angular/core';
+import { Service, inject, signal } from '@angular/core';
 
 import type {
   EntityKind,
@@ -26,6 +26,7 @@ import {
   validateExportFieldNames,
 } from '../../../shared/export-schema';
 import { DesktopApi } from './desktop-api';
+import { ExportPresetCollection, newPresetMetadata } from './export-preset-collection';
 
 export const EXPORT_COLUMN_PRESETS_STORAGE_KEY = 'qdb-downloader.export-column-presets';
 export const defaultExportVisibilityPresetId = 'default';
@@ -93,33 +94,31 @@ const uniqueName = (name: string, existing: ReadonlySet<string>): string => {
 export class ExportColumnPresetsService {
   private readonly document = inject(DOCUMENT);
   private readonly desktopApi = inject(DesktopApi);
-  private readonly customVisibilityPresets = signal<readonly ExportVisibilityPresetPreference[]>(
-    [],
-  );
-  private readonly customFieldNamePresets = signal<readonly ExportFieldNamePresetPreference[]>([]);
   private readonly loadingState = signal(true);
   private readonly errorState = signal<string | undefined>(undefined);
-
-  readonly loading = this.loadingState.asReadonly();
-  readonly error = this.errorState.asReadonly();
-  readonly visibilityPresets = computed<readonly ExportVisibilityPreset[]>(() => [
-    ...builtInVisibilityPresets(),
-    ...this.customVisibilityPresets().map(({ id, name, columns }) => ({
-      id,
-      name,
-      columns: cloneExportColumns(columns),
-      builtIn: false,
-    })),
-  ]);
-  readonly fieldNamePresets = computed<readonly ExportFieldNamePreset[]>(() => [
-    ...builtInFieldNamePresets(),
-    ...this.customFieldNamePresets().map(({ id, name, fieldNames }) => ({
+  private readonly visibility = new ExportPresetCollection<ExportVisibilityPresetPreference>({
+    builtIns: builtInVisibilityPresets(),
+    clone: ({ id, name, columns }) => ({ id, name, columns: cloneExportColumns(columns) }),
+    valid: ({ columns }) => validateExportColumns(columns).length === 0,
+    save: (presets) => this.desktopApi.updateExportVisibilityPresets(presets),
+    error: this.errorState,
+  });
+  private readonly fieldNames = new ExportPresetCollection<ExportFieldNamePresetPreference>({
+    builtIns: builtInFieldNamePresets(),
+    clone: ({ id, name, fieldNames }) => ({
       id,
       name,
       fieldNames: cloneExportFieldNames(fieldNames),
-      builtIn: false,
-    })),
-  ]);
+    }),
+    valid: ({ fieldNames }) => validateExportFieldNames(fieldNames).length === 0,
+    save: (presets) => this.desktopApi.updateExportFieldNamePresets(presets),
+    error: this.errorState,
+  });
+
+  readonly loading = this.loadingState.asReadonly();
+  readonly error = this.errorState.asReadonly();
+  readonly visibilityPresets = this.visibility.presets;
+  readonly fieldNamePresets = this.fieldNames.presets;
 
   private readonly initialization = this.initialize();
 
@@ -127,128 +126,46 @@ export class ExportColumnPresetsService {
     return this.initialization;
   }
 
-  async createVisibility(
+  createVisibility(
     name: string,
     columns: ExportColumnSelection,
   ): Promise<ExportVisibilityPreset | undefined> {
-    const normalizedName = name.trim();
-    if (
-      !normalizedName ||
-      normalizedName.length > 60 ||
-      this.hasVisibilityName(normalizedName) ||
-      validateExportColumns(columns).length > 0
-    ) {
-      return undefined;
-    }
-    const preset: ExportVisibilityPresetPreference = {
-      id: `custom-${globalThis.crypto.randomUUID()}`,
-      name: normalizedName,
-      columns: cloneExportColumns(columns),
-    };
-    const persisted = await this.persistVisibility([...this.customVisibilityPresets(), preset]);
-    if (!persisted) return undefined;
-    return { ...preset, columns: cloneExportColumns(preset.columns), builtIn: false };
+    return this.visibility.create({ ...newPresetMetadata(name), columns });
   }
 
-  async updateVisibility(
-    id: string,
-    name: string,
-    columns: ExportColumnSelection,
-  ): Promise<boolean> {
-    const normalizedName = name.trim();
-    if (
-      builtInVisibilityPresets().some((preset) => preset.id === id) ||
-      !normalizedName ||
-      normalizedName.length > 60 ||
-      this.hasVisibilityName(normalizedName, id) ||
-      validateExportColumns(columns).length > 0 ||
-      !this.customVisibilityPresets().some((preset) => preset.id === id)
-    ) {
-      return false;
-    }
-    return this.persistVisibility(
-      this.customVisibilityPresets().map((preset) =>
-        preset.id === id
-          ? { ...preset, name: normalizedName, columns: cloneExportColumns(columns) }
-          : preset,
-      ),
-    );
+  updateVisibility(id: string, name: string, columns: ExportColumnSelection): Promise<boolean> {
+    return this.visibility.update({ id, name, columns });
   }
 
-  async deleteVisibility(id: string): Promise<boolean> {
-    const next = this.customVisibilityPresets().filter((preset) => preset.id !== id);
-    return next.length !== this.customVisibilityPresets().length && this.persistVisibility(next);
+  deleteVisibility(id: string): Promise<boolean> {
+    return this.visibility.delete(id);
   }
 
-  async createFieldNames(
+  createFieldNames(
     name: string,
     fieldNames: ExportFieldNameConfiguration,
   ): Promise<ExportFieldNamePreset | undefined> {
-    const normalizedName = name.trim();
-    if (
-      !normalizedName ||
-      normalizedName.length > 60 ||
-      this.hasFieldNameName(normalizedName) ||
-      validateExportFieldNames(fieldNames).length > 0
-    ) {
-      return undefined;
-    }
-    const preset: ExportFieldNamePresetPreference = {
-      id: `custom-${globalThis.crypto.randomUUID()}`,
-      name: normalizedName,
-      fieldNames: cloneExportFieldNames(fieldNames),
-    };
-    const persisted = await this.persistFieldNames([...this.customFieldNamePresets(), preset]);
-    if (!persisted) return undefined;
-    return {
-      ...preset,
-      fieldNames: cloneExportFieldNames(preset.fieldNames),
-      builtIn: false,
-    };
+    return this.fieldNames.create({ ...newPresetMetadata(name), fieldNames });
   }
 
-  async updateFieldNames(
+  updateFieldNames(
     id: string,
     name: string,
     fieldNames: ExportFieldNameConfiguration,
   ): Promise<boolean> {
-    const normalizedName = name.trim();
-    if (
-      builtInFieldNamePresets().some((preset) => preset.id === id) ||
-      !normalizedName ||
-      normalizedName.length > 60 ||
-      this.hasFieldNameName(normalizedName, id) ||
-      validateExportFieldNames(fieldNames).length > 0 ||
-      !this.customFieldNamePresets().some((preset) => preset.id === id)
-    ) {
-      return false;
-    }
-    return this.persistFieldNames(
-      this.customFieldNamePresets().map((preset) =>
-        preset.id === id
-          ? { ...preset, name: normalizedName, fieldNames: cloneExportFieldNames(fieldNames) }
-          : preset,
-      ),
-    );
+    return this.fieldNames.update({ id, name, fieldNames });
   }
 
-  async deleteFieldNames(id: string): Promise<boolean> {
-    const next = this.customFieldNamePresets().filter((preset) => preset.id !== id);
-    return next.length !== this.customFieldNamePresets().length && this.persistFieldNames(next);
+  deleteFieldNames(id: string): Promise<boolean> {
+    return this.fieldNames.delete(id);
   }
 
   hasVisibilityName(name: string, excludedId?: string): boolean {
-    const normalizedName = name.toLocaleLowerCase();
-    return this.visibilityPresets().some(
-      (preset) => preset.id !== excludedId && preset.name.toLocaleLowerCase() === normalizedName,
-    );
+    return this.visibility.hasName(name, excludedId);
   }
 
   hasFieldNameName(name: string, excludedId?: string): boolean {
-    const normalizedName = name.toLocaleLowerCase();
-    return this.fieldNamePresets().some(
-      (preset) => preset.id !== excludedId && preset.name.toLocaleLowerCase() === normalizedName,
-    );
+    return this.fieldNames.hasName(name, excludedId);
   }
 
   private async initialize(): Promise<void> {
@@ -258,80 +175,33 @@ export class ExportColumnPresetsService {
     ]);
     const legacy = this.readLegacyCollection();
     const migrated = legacy ? this.splitLegacyCollection(legacy) : undefined;
-    let visibilityInitialized = false;
-    let fieldNamesInitialized = false;
+    const visibilityInitialized = await this.visibility.initialize(
+      visibilityResult,
+      migrated?.visibility,
+    );
+    const fieldNamesInitialized = await this.fieldNames.initialize(
+      fieldNameResult,
+      migrated?.fieldNames,
+    );
 
-    if (visibilityResult.ok && visibilityResult.value !== undefined) {
-      this.customVisibilityPresets.set(visibilityResult.value);
-      visibilityInitialized = true;
-    } else if (visibilityResult.ok) {
-      const persisted = await this.persistVisibility(migrated?.visibility ?? []);
-      visibilityInitialized = persisted;
-      if (!persisted && migrated) this.customVisibilityPresets.set(migrated.visibility);
-    } else if (migrated) {
-      this.customVisibilityPresets.set(migrated.visibility);
-    }
-
-    if (fieldNameResult.ok && fieldNameResult.value !== undefined) {
-      this.customFieldNamePresets.set(fieldNameResult.value);
-      fieldNamesInitialized = true;
-    } else if (fieldNameResult.ok) {
-      const persisted = await this.persistFieldNames(migrated?.fieldNames ?? []);
-      fieldNamesInitialized = persisted;
-      if (!persisted && migrated) this.customFieldNamePresets.set(migrated.fieldNames);
-    } else if (migrated) {
-      this.customFieldNamePresets.set(migrated.fieldNames);
-    }
-
-    if (legacy && visibilityInitialized && fieldNamesInitialized) {
-      try {
-        this.document.defaultView?.localStorage.removeItem(EXPORT_COLUMN_PRESETS_STORAGE_KEY);
-      } catch {
-        // The SQLite migration is complete even when legacy storage is unavailable.
-      }
-    }
-    if (!visibilityInitialized || !fieldNamesInitialized) {
-      this.errorState.set('Export presets could not be loaded or saved.');
-    }
+    this.completeMigration(legacy, visibilityInitialized && fieldNamesInitialized);
     this.loadingState.set(false);
   }
 
-  private async persistVisibility(
-    presets: readonly ExportVisibilityPresetPreference[],
-  ): Promise<boolean> {
-    const result = await this.desktopApi.updateExportVisibilityPresets(
-      presets.map(({ id, name, columns }) => ({
-        id,
-        name,
-        columns: cloneExportColumns(columns),
-      })),
-    );
-    if (!result.ok) {
-      this.errorState.set(result.error.message);
-      return false;
+  private completeMigration(
+    legacy: LegacyPresetCollection | undefined,
+    initialized: boolean,
+  ): void {
+    if (!initialized) {
+      this.errorState.set('Export presets could not be loaded or saved.');
+      return;
     }
-    this.customVisibilityPresets.set(result.value);
-    this.errorState.set(undefined);
-    return true;
-  }
-
-  private async persistFieldNames(
-    presets: readonly ExportFieldNamePresetPreference[],
-  ): Promise<boolean> {
-    const result = await this.desktopApi.updateExportFieldNamePresets(
-      presets.map(({ id, name, fieldNames }) => ({
-        id,
-        name,
-        fieldNames: cloneExportFieldNames(fieldNames),
-      })),
-    );
-    if (!result.ok) {
-      this.errorState.set(result.error.message);
-      return false;
+    if (!legacy) return;
+    try {
+      this.document.defaultView?.localStorage.removeItem(EXPORT_COLUMN_PRESETS_STORAGE_KEY);
+    } catch {
+      // The SQLite migration is complete even when legacy storage is unavailable.
     }
-    this.customFieldNamePresets.set(result.value);
-    this.errorState.set(undefined);
-    return true;
   }
 
   private readLegacyCollection(): LegacyPresetCollection | undefined {

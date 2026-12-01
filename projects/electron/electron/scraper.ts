@@ -18,180 +18,16 @@ import {
   sourceSupportsSeason,
 } from '../shared/contracts.js';
 import { ApplicationError } from './errors.js';
+import { parseSourceIdentifier } from './source-identifiers.js';
 import { buildSourceUrl } from './source-url.js';
 
-type IdentifierKind = 'league' | 'team';
-
-const sourceIdPattern = /^[a-zA-Z0-9_-]+$/;
-const soccerwayTeamIdPattern = /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/;
-const soccerwayLeagueIdPattern = /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/standings\/[a-zA-Z0-9_-]+$/;
-const worldFootballLeagueIdPattern = /^co\d+\/[a-zA-Z0-9_-]+$/;
-const worldFootballTeamIdPattern = /^te\d+\/[a-zA-Z0-9_-]+$/;
-const eurofotbalIdPattern = /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/;
-
-const parseUrl = (value: string, sourceName: SourceName): URL => {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: `The ${sourceLabels[sourceName]} URL is invalid.`,
-    });
-  }
-  const supportedHost = {
-    eurofotbal: /(^|\.)eurofotbal\.cz$/i,
-    soccerway: /(^|\.)soccerway\.com$/i,
-    transfermarkt: /(^|\.)transfermarkt\.[a-z.]+$/i,
-    worldfootball: /(^|\.)worldfootball\.net$/i,
-  }[sourceName].test(url.hostname);
-  if (!supportedHost) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: `Only ${sourceLabels[sourceName]} URLs are supported for this source.`,
-    });
-  }
-  return url;
-};
-
-export const parseTransfermarktIdentifier = (value: string, kind: IdentifierKind): string => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: 'Enter a Transfermarkt source ID or URL.',
-    });
-  }
-  if (!trimmed.includes('://')) {
-    if (!sourceIdPattern.test(trimmed)) {
-      throw new ApplicationError({
-        code: 'INVALID_INPUT',
-        message: 'The Transfermarkt source ID is invalid.',
-      });
-    }
-    return trimmed;
-  }
-  const url = parseUrl(trimmed, 'transfermarkt');
-  const segment = kind === 'league' ? 'wettbewerb' : 'verein';
-  const parts = url.pathname.split('/').filter(Boolean);
-  const index = parts.indexOf(segment);
-  const identifier = index >= 0 ? parts[index + 1] : undefined;
-  if (!identifier || !sourceIdPattern.test(identifier)) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: `The URL does not contain a Transfermarkt ${kind} source ID.`,
-    });
-  }
-  return identifier;
-};
-
-export const parseSoccerwayIdentifier = (value: string, kind: IdentifierKind): string => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: 'Enter a Soccerway source ID or URL.',
-    });
-  }
-  let identifier = trimmed.replace(/^\/+|\/+$/g, '');
-  if (trimmed.includes('://')) {
-    const url = parseUrl(trimmed, 'soccerway');
-    const parts = url.pathname.split('/').filter(Boolean);
-    if (kind === 'team') {
-      if (parts[0] !== 'team') identifier = '';
-      else identifier = parts.slice(1, 3).join('/');
-    } else {
-      let suffixIndex = -1;
-      for (let index = parts.length - 2; index >= 0; index -= 1) {
-        if (parts[index] === 'standings' && parts[index + 1] === 'overall') {
-          suffixIndex = index;
-          break;
-        }
-      }
-      identifier = (suffixIndex >= 0 ? parts.slice(0, suffixIndex) : parts).join('/');
-    }
-  }
-  const pattern = kind === 'league' ? soccerwayLeagueIdPattern : soccerwayTeamIdPattern;
-  if (!pattern.test(identifier)) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: `The ${sourceLabels.soccerway} ${kind} source ID is invalid.`,
-    });
-  }
-  return identifier;
-};
-
-export const parseWorldFootballIdentifier = (value: string, kind: IdentifierKind): string => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: 'Enter a WorldFootball source ID or URL.',
-    });
-  }
-  let identifier = trimmed.replace(/^\/+|\/+$/g, '');
-  if (trimmed.includes('://')) {
-    const url = parseUrl(trimmed, 'worldfootball');
-    const parts = url.pathname.split('/').filter(Boolean);
-    const root = kind === 'league' ? 'competition' : 'teams';
-    identifier = parts[0] === root ? parts.slice(1, 3).join('/') : '';
-  }
-  const pattern = kind === 'league' ? worldFootballLeagueIdPattern : worldFootballTeamIdPattern;
-  if (!pattern.test(identifier)) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: `The ${sourceLabels.worldfootball} ${kind} source ID is invalid.`,
-    });
-  }
-  return identifier;
-};
-
-export const parseEurofotbalIdentifier = (value: string, kind: IdentifierKind): string => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: 'Enter a Eurofotbal source ID or URL.',
-    });
-  }
-  let identifier = trimmed.replace(/^\/+|\/+$/g, '');
-  if (trimmed.includes('://')) {
-    const url = parseUrl(trimmed, 'eurofotbal');
-    const parts = url.pathname.split('/').filter(Boolean);
-    if (kind === 'league') {
-      identifier = parts.length === 3 && parts[2] === 'tabulky' ? parts.slice(0, 2).join('/') : '';
-    } else {
-      identifier =
-        parts.length === 4 && parts[0] === 'kluby' && parts[3] === 'soupiska'
-          ? parts.slice(1, 3).join('/')
-          : '';
-    }
-  }
-  if (!eurofotbalIdPattern.test(identifier)) {
-    throw new ApplicationError({
-      code: 'INVALID_INPUT',
-      message: `The ${sourceLabels.eurofotbal} ${kind} source ID is invalid.`,
-    });
-  }
-  return identifier;
-};
-
-export const parseSourceIdentifier = (
-  sourceName: SourceName,
-  value: string,
-  kind: IdentifierKind,
-): string => {
-  switch (sourceName) {
-    case 'eurofotbal':
-      return parseEurofotbalIdentifier(value, kind);
-    case 'transfermarkt':
-      return parseTransfermarktIdentifier(value, kind);
-    case 'soccerway':
-      return parseSoccerwayIdentifier(value, kind);
-    case 'worldfootball':
-      return parseWorldFootballIdentifier(value, kind);
-  }
-};
+export {
+  parseEurofotbalIdentifier,
+  parseSoccerwayIdentifier,
+  parseSourceIdentifier,
+  parseTransfermarktIdentifier,
+  parseWorldFootballIdentifier,
+} from './source-identifiers.js';
 
 const cleanSeason = (sourceName: SourceName, season: string | undefined): string | undefined => {
   if (!sourceSupportsSeason[sourceName]) return undefined;
@@ -301,6 +137,58 @@ export const normalizePlayer = (player: SoccerBotPlayer): PlayerInput | undefine
   };
 };
 
+const providers = {
+  transfermarkt,
+  eurofotbal: {
+    league: (id: string) => eurofotbal.league(id),
+    team: (id: string) => eurofotbal.team(id),
+  },
+  soccerway: {
+    league: (id: string) => soccerway.league(id),
+    team: (id: string) => soccerway.team(id),
+  },
+  worldfootball: {
+    league: (id: string) => worldfootball.league(id),
+    team: (id: string) => worldfootball.team(id),
+  },
+};
+const leagueNames = {
+  eurofotbal: deriveEurofotbalLeagueName,
+  soccerway: deriveSoccerwayLeagueName,
+  worldfootball: deriveWorldFootballLeagueName,
+};
+
+interface ScrapeRequest<Value> {
+  sourceName: SourceName;
+  subject: string;
+  load: () => Promise<SoccerBotResponse<Value>>;
+  failureMessage: string;
+}
+
+const loadScrape = async <Value>(request: ScrapeRequest<Value>): Promise<Value> => {
+  let response: SoccerBotResponse<Value>;
+  try {
+    response = await request.load();
+  } catch (error) {
+    throw new ApplicationError(
+      {
+        code: 'SCRAPE_FAILED',
+        message: `${request.subject} could not be fetched because ${sourceLabels[request.sourceName]} could not be reached.`,
+        details: String(error),
+      },
+      { cause: error },
+    );
+  }
+  if (!response.ok || !response.data) {
+    throw new ApplicationError({
+      code: 'SCRAPE_FAILED',
+      message: request.failureMessage,
+      details: response.errors ? JSON.stringify(response.errors) : undefined,
+    });
+  }
+  return response.data;
+};
+
 export class SoccerbotScraper {
   private readonly canceledJobs = new Set<string>();
 
@@ -320,13 +208,7 @@ export class SoccerbotScraper {
     const namePromise =
       sourceName === 'transfermarkt'
         ? loadTransfermarktLeagueName(sourceUrl)
-        : Promise.resolve(
-            sourceName === 'soccerway'
-              ? deriveSoccerwayLeagueName(sourceId)
-              : sourceName === 'worldfootball'
-                ? deriveWorldFootballLeagueName(sourceId)
-                : deriveEurofotbalLeagueName(sourceId),
-          );
+        : Promise.resolve(leagueNames[sourceName](sourceId));
     const response = await this.loadLeague(sourceName, sourceId, season);
     const teams = response
       .filter((team) => Boolean(team.id && team.name.trim()))
@@ -388,85 +270,29 @@ export class SoccerbotScraper {
     sourceId: string,
     season?: string,
   ): Promise<SoccerBotTeam[]> {
-    let response: SoccerBotResponse<SoccerBotTeam[]>;
-    try {
-      switch (sourceName) {
-        case 'eurofotbal':
-          response = await eurofotbal.league(sourceId);
-          break;
-        case 'transfermarkt':
-          response = await transfermarkt.league(sourceId, season);
-          break;
-        case 'soccerway':
-          response = await soccerway.league(sourceId);
-          break;
-        case 'worldfootball':
-          response = await worldfootball.league(sourceId);
-          break;
-      }
-    } catch (error) {
-      throw this.unreachableError(sourceName, 'league', error);
-    }
-    if (!response.ok || !response.data) {
-      throw new ApplicationError({
-        code: 'SCRAPE_FAILED',
-        message: `${sourceLabels[sourceName]} league could not be loaded.`,
-        details: response.errors ? JSON.stringify(response.errors) : undefined,
-      });
-    }
-    return response.data;
+    return loadScrape({
+      sourceName,
+      subject: 'league',
+      load: () => providers[sourceName].league(sourceId, season),
+      failureMessage: `${sourceLabels[sourceName]} league could not be loaded.`,
+    });
   }
 
   private async loadTeam(sourceName: SourceName, team: ExternalTeam): Promise<TeamPreview> {
     if (!team.name.trim()) {
       throw new ApplicationError({ code: 'INVALID_INPUT', message: 'Team name is required.' });
     }
-    let response: SoccerBotResponse<SoccerBotPlayer[]>;
-    try {
-      switch (sourceName) {
-        case 'eurofotbal':
-          response = await eurofotbal.team(team.sourceId);
-          break;
-        case 'transfermarkt':
-          response = await transfermarkt.team(team.sourceId, team.season);
-          break;
-        case 'soccerway':
-          response = await soccerway.team(team.sourceId);
-          break;
-        case 'worldfootball':
-          response = await worldfootball.team(team.sourceId);
-          break;
-      }
-    } catch (error) {
-      throw this.unreachableError(sourceName, team.name, error);
-    }
-    if (!response.ok || !response.data) {
-      throw new ApplicationError({
-        code: 'SCRAPE_FAILED',
-        message: `${team.name} could not be loaded from ${sourceLabels[sourceName]}.`,
-        details: response.errors ? JSON.stringify(response.errors) : undefined,
-      });
-    }
+    const players = await loadScrape({
+      sourceName,
+      subject: team.name,
+      load: () => providers[sourceName].team(team.sourceId, team.season),
+      failureMessage: `${team.name} could not be loaded from ${sourceLabels[sourceName]}.`,
+    });
     return {
       ...team,
-      players: response.data
+      players: players
         .map(normalizePlayer)
         .filter((player): player is PlayerInput => Boolean(player)),
     };
-  }
-
-  private unreachableError(
-    sourceName: SourceName,
-    subject: string,
-    error: unknown,
-  ): ApplicationError {
-    return new ApplicationError(
-      {
-        code: 'SCRAPE_FAILED',
-        message: `${subject} could not be fetched because ${sourceLabels[sourceName]} could not be reached.`,
-        details: String(error),
-      },
-      { cause: error },
-    );
   }
 }

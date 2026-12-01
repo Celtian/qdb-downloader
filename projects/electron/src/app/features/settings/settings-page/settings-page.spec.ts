@@ -154,9 +154,9 @@ describe('ProjectSettingsPage', () => {
       (card) => card.textContent.includes('Stored source data'),
     );
     if (!sourceDataCard) throw new Error('Stored source data card was not rendered.');
-    expect(
-      getComputedStyle(sourceDataCard).getPropertyValue('--mat-card-outlined-outline-color'),
-    ).toBe('var(--mat-sys-error)');
+    expect(sourceDataCard.style.getPropertyValue('--mat-card-outlined-outline-color')).toBe(
+      'var(--mat-sys-error)',
+    );
     expect((await axe.run(element)).violations).toEqual([]);
   });
 

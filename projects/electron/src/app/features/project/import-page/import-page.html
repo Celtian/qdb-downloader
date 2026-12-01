@@ -199,8 +199,8 @@
                   role="status"
                 >
                   <div class="grid">
-                    <strong>{{ target.name }}</strong
-                    ><span class="text-sm text-on-tertiary-container"
+                    <strong>{{ target.name }}</strong><span
+                      class="text-sm text-on-tertiary-container"
                       >{{ sourceLabels[target.sourceName] }} · {{ target.sourceId }} ·
                       {{
                         sourceSupportsSeasonByName[target.sourceName]
@@ -268,8 +268,8 @@
                 (input)="resetPreview()"
               />
               <mat-hint>
-                Enter a Source ID, e.g. <strong>{{ sourceIdExample() }}</strong
-                >, or paste the complete source URL
+                Enter a Source ID, e.g. <strong>{{ sourceIdExample() }}</strong>, or paste the
+                complete source URL
               </mat-hint>
               <mat-error>{{
                 errorLocation() === 'identifier'

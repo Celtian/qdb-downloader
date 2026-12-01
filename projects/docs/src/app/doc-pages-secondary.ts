@@ -274,7 +274,7 @@ export const secondaryPages: Record<string, DocContent> = {
       {
         title: 'Install and run',
         paragraphs: [
-          'Use Bun 1.3.14 and Node.js 24.18 or newer, but earlier than Node.js 25. The main start command compiles Electron code, serves the renderer on 127.0.0.1:4200, and opens the desktop window; start the docs separately when needed.',
+          'Use Bun 1.4.5 and Node.js 24.18 or newer, but earlier than Node.js 25. The main start command compiles Electron code, serves the renderer on 127.0.0.1:4200, and opens the desktop window; start the docs separately when needed.',
         ],
         code: 'bun install --frozen-lockfile\nbun run start\nbun run start:docs',
       },

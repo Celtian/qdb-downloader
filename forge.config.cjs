@@ -1,8 +1,10 @@
 const { version } = require('./package.json');
+const electronDownloader = require('./tools/electron-downloader.cjs');
 
 module.exports = {
   packagerConfig: {
     asar: true,
+    download: { downloader: electronDownloader },
     executableName: 'QDB Downloader',
     icon: 'resources/icons/qdb-downloader',
     ignore: [

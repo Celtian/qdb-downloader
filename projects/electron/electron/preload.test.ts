@@ -30,6 +30,7 @@ describe('Electron preload bridge', () => {
 
   beforeAll(async () => {
     await import('./preload.js');
+    expect(electron.exposeInMainWorld).toHaveBeenCalledOnce();
     const exposed = electron.getExposed();
     if (typeof exposed !== 'object' || exposed === null) {
       throw new Error('Preload API was not exposed.');
@@ -44,8 +45,6 @@ describe('Electron preload bridge', () => {
   });
 
   test('exposes every desktop operation through fixed IPC channels', async () => {
-    expect(electron.exposeInMainWorld).toHaveBeenCalledOnce();
-
     await api.getExportVisibilityPresets();
     await api.updateExportVisibilityPresets({ presets: [] });
     await api.getExportFieldNamePresets();
