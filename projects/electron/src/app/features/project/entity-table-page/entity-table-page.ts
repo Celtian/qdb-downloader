@@ -15,7 +15,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSortModule, type Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, type ParamMap, Router, RouterLink } from '@angular/router';
 
 import { NgxNullablePipe } from 'ngx-nullable';
 
@@ -30,6 +30,7 @@ import {
   type NationalityFilterOption,
   type PageRequest,
   type Player,
+  type Result,
   type Team,
   isSourceName,
   leagueTiers,
@@ -279,82 +280,103 @@ export class EntityTablePage {
     this.columnDefinitions.set(columnsByEntity[entity]);
     this.columnPreference.set(this.columnPreferences.load(entity));
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const entity = this.entity();
-      let restoredFilters: EntityFilters | undefined;
-      if (!this.filterPreferencesInitialized) {
-        this.filterPreferencesInitialized = true;
-        const hasExplicitFilters = filterQueryParameters[entity].some((parameter) =>
-          params.has(parameter),
-        );
-        if (!hasExplicitFilters) {
-          restoredFilters = this.filterPreferences.load(this.projectId, entity);
-          if (restoredFilters) void this.updateFilterUrl(restoredFilters, false);
-        }
-      }
-      const parentParameter = entity === 'teams' ? 'leagueId' : 'teamId';
-      const positionValues = entity === 'players' ? uniqueIds(params.getAll('position')) : [];
-      const positionDetailValues =
-        entity === 'players' ? uniqueIds(params.getAll('positionDetail')) : [];
-      const footValues = entity === 'players' ? uniqueIds(params.getAll('foot')) : [];
-      const tierValues = entity === 'leagues' ? uniqueIds(params.getAll('tier')) : [];
-      const sourceValues = uniqueIds(params.getAll('sourceName'));
-      const statusValues = uniqueIds(params.getAll('badge'));
-      const sourceNames = sourceValues.filter(isSourceName);
-      const statuses = [
-        ...new Set(
-          statusValues
-            .map(normalizeEntityStatus)
-            .filter((status): status is EntityStatus => status !== undefined),
-        ),
-      ];
-      const customBadgeIds = statusValues.filter(
-        (status) => normalizeEntityStatus(status) === undefined,
-      );
-      const positions = positionValues.filter(isPlayerPosition);
-      const positionDetails = positionDetailValues.filter(isPlayerPositionDetail);
-      const feet = footValues.filter(isPlayerFoot);
-      const tiers = tierValues.map(Number).filter(isLeagueTier);
-      this.hasInvalidFilterQuery =
-        sourceNames.length !== sourceValues.length ||
-        statusValues.some((status) => {
-          const normalized = normalizeEntityStatus(status);
-          return normalized !== undefined && normalized !== status;
-        }) ||
-        positions.length !== positionValues.length ||
-        positionDetails.length !== positionDetailValues.length ||
-        feet.length !== footValues.length ||
-        tiers.length !== tierValues.length;
-      const filters: EntityFilters =
-        restoredFilters ??
-        ({
-          sourceNames,
-          statuses,
-          customBadgeIds,
-          parentIds: entity === 'leagues' ? [] : uniqueIds(params.getAll(parentParameter)),
-          includeTeamsWithoutLeague: entity === 'teams' && params.get('noLeague') === 'true',
-          tiers,
-          includeLeaguesWithoutTier: entity === 'leagues' && params.get('noTier') === 'true',
-          seasons: entity === 'players' ? [] : uniqueIds(params.getAll('season')),
-          countries: entity !== 'players' ? uniqueIds(params.getAll('country')) : [],
-          nationalities: entity === 'players' ? uniqueIds(params.getAll('nationality')) : [],
-          positions,
-          positionDetails,
-          feet,
-        } satisfies EntityFilters);
-      this.filters.set(filters);
-      this.pageIndex.set(0);
-      const options = this.filterOptions();
-      if (options) {
-        const normalized = this.normalizeFilters(filters, options);
-        if (this.hasInvalidFilterQuery || !this.filtersEqual(normalized, filters)) {
-          void this.updateFilterUrl(normalized);
-          return;
-        }
-        this.filterPreferences.save(this.projectId, entity, normalized);
-      }
-      void this.load();
+      this.applyFilterQuery(params);
     });
     void this.loadFilterOptions();
+  }
+
+  private applyFilterQuery(params: ParamMap): void {
+    const entity = this.entity();
+    const restoredFilters = this.restoreSavedFilters(params, entity);
+    const parsed = this.readFilterQuery(params, entity);
+    this.hasInvalidFilterQuery = parsed.hasInvalidFilterQuery;
+    const filters = restoredFilters ?? parsed.filters;
+    this.filters.set(filters);
+    this.pageIndex.set(0);
+    const options = this.filterOptions();
+    if (options) {
+      const normalized = this.normalizeFilters(filters, options);
+      if (this.hasInvalidFilterQuery || !this.filtersEqual(normalized, filters)) {
+        void this.updateFilterUrl(normalized);
+        return;
+      }
+      this.filterPreferences.save(this.projectId, entity, normalized);
+    }
+    void this.load();
+  }
+  private restoreSavedFilters(params: ParamMap, entity: EntityKind): EntityFilters | undefined {
+    let restoredFilters: EntityFilters | undefined;
+    if (!this.filterPreferencesInitialized) {
+      this.filterPreferencesInitialized = true;
+      const hasExplicitFilters = filterQueryParameters[entity].some((parameter) =>
+        params.has(parameter),
+      );
+      if (!hasExplicitFilters) {
+        restoredFilters = this.filterPreferences.load(this.projectId, entity);
+        if (restoredFilters) void this.updateFilterUrl(restoredFilters, false);
+      }
+    }
+    return restoredFilters;
+  }
+  private readFilterQuery(params: ParamMap, entity: EntityKind) {
+    const parentParameter = entity === 'teams' ? 'leagueId' : 'teamId';
+    const positionValues = this.filterValues(params, entity === 'players', 'position');
+    const positionDetailValues = this.filterValues(params, entity === 'players', 'positionDetail');
+    const footValues = this.filterValues(params, entity === 'players', 'foot');
+    const tierValues = this.filterValues(params, entity === 'leagues', 'tier');
+    const sourceValues = uniqueIds(params.getAll('sourceName'));
+    const statusValues = uniqueIds(params.getAll('badge'));
+    const sourceNames = sourceValues.filter(isSourceName);
+    const statuses = [
+      ...new Set(
+        statusValues
+          .map(normalizeEntityStatus)
+          .filter((status): status is EntityStatus => status !== undefined),
+      ),
+    ];
+    const customBadgeIds = statusValues.filter(
+      (status) => normalizeEntityStatus(status) === undefined,
+    );
+    const positions = positionValues.filter(isPlayerPosition);
+    const positionDetails = positionDetailValues.filter(isPlayerPositionDetail);
+    const feet = footValues.filter(isPlayerFoot);
+    const tiers = tierValues.map(Number).filter(isLeagueTier);
+    const hasInvalidFilterQuery =
+      this.hasStatusAliases(statusValues) ||
+      [
+        [sourceNames, sourceValues],
+        [positions, positionValues],
+        [positionDetails, positionDetailValues],
+        [feet, footValues],
+        [tiers, tierValues],
+      ].some(([valid, original]) => valid.length !== original.length);
+    const filters: EntityFilters = {
+      sourceNames,
+      statuses,
+      customBadgeIds,
+      parentIds: this.filterValues(params, entity !== 'leagues', parentParameter),
+      includeTeamsWithoutLeague: entity === 'teams' && params.get('noLeague') === 'true',
+      tiers,
+      includeLeaguesWithoutTier: entity === 'leagues' && params.get('noTier') === 'true',
+      seasons: this.filterValues(params, entity !== 'players', 'season'),
+      countries: this.filterValues(params, entity !== 'players', 'country'),
+      nationalities: this.filterValues(params, entity === 'players', 'nationality'),
+      positions,
+      positionDetails,
+      feet,
+    } satisfies EntityFilters;
+    return { filters, hasInvalidFilterQuery };
+  }
+
+  private hasStatusAliases(values: string[]): boolean {
+    return values.some((status) => {
+      const normalized = normalizeEntityStatus(status);
+      return normalized !== undefined && normalized !== status;
+    });
+  }
+
+  private filterValues(params: ParamMap, enabled: boolean, parameter: string): string[] {
+    return enabled ? uniqueIds(params.getAll(parameter)) : [];
   }
 
   protected setSearch(value: string): void {
@@ -554,40 +576,11 @@ export class EntityTablePage {
     const selectedEntities = this.selectedRows().map(({ entity }) => entity);
     if (!selectedEntities.length) return;
     if (entity === 'leagues') {
-      const leagues = selectedEntities as League[];
-      this.dialog
-        .open<DeleteLeagueDialog, DeleteLeagueDialogData, DeleteLeagueMode>(DeleteLeagueDialog, {
-          data: {
-            bulk: true,
-            leagueCount: leagues.length,
-            teamCount: leagues.reduce((total, league) => total + (league.teamCount ?? 0), 0),
-            playerCount: leagues.reduce((total, league) => total + (league.playerCount ?? 0), 0),
-          },
-          role: 'alertdialog',
-          autoFocus: 'first-tabbable',
-          maxWidth: '36rem',
-        })
-        .afterClosed()
-        .subscribe((mode) => {
-          if (mode) void this.deleteSelectedEntities(entity, leagues, mode);
-        });
+      this.confirmSelectedLeagueDeletion(selectedEntities as League[]);
       return;
     }
     if (entity === 'players') {
-      const players = selectedEntities as Player[];
-      this.dialog
-        .open<DeletePlayerDialog, DeletePlayerDialogData, boolean>(DeletePlayerDialog, {
-          data: {
-            bulk: true,
-            playerCount: players.length,
-          },
-          role: 'alertdialog',
-          autoFocus: 'first-tabbable',
-        })
-        .afterClosed()
-        .subscribe((confirmed) => {
-          if (confirmed) void this.deleteSelectedEntities(entity, players);
-        });
+      this.confirmSelectedPlayerDeletion(selectedEntities as Player[]);
       return;
     }
     const teams = selectedEntities as Team[];
@@ -604,6 +597,41 @@ export class EntityTablePage {
       .afterClosed()
       .subscribe((confirmed) => {
         if (confirmed) void this.deleteSelectedEntities(entity, teams);
+      });
+  }
+
+  private confirmSelectedLeagueDeletion(leagues: League[]): void {
+    this.dialog
+      .open<DeleteLeagueDialog, DeleteLeagueDialogData, DeleteLeagueMode>(DeleteLeagueDialog, {
+        data: {
+          bulk: true,
+          leagueCount: leagues.length,
+          teamCount: leagues.reduce((total, league) => total + (league.teamCount ?? 0), 0),
+          playerCount: leagues.reduce((total, league) => total + (league.playerCount ?? 0), 0),
+        },
+        role: 'alertdialog',
+        autoFocus: 'first-tabbable',
+        maxWidth: '36rem',
+      })
+      .afterClosed()
+      .subscribe((mode) => {
+        if (mode) void this.deleteSelectedEntities('leagues', leagues, mode);
+      });
+  }
+
+  private confirmSelectedPlayerDeletion(players: Player[]): void {
+    this.dialog
+      .open<DeletePlayerDialog, DeletePlayerDialogData, boolean>(DeletePlayerDialog, {
+        data: {
+          bulk: true,
+          playerCount: players.length,
+        },
+        role: 'alertdialog',
+        autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) void this.deleteSelectedEntities('players', players);
       });
   }
 
@@ -690,20 +718,7 @@ export class EntityTablePage {
       sort: this.sort(),
       direction: this.direction(),
       sourceNames: [...filters.sourceNames],
-      leagueId: entity === 'teams' ? filters.parentIds[0] : undefined,
-      leagueIds: entity === 'teams' ? [...filters.parentIds] : undefined,
-      teamId: entity === 'players' ? filters.parentIds[0] : undefined,
-      teamIds: entity === 'players' ? [...filters.parentIds] : undefined,
-      includeTeamsWithoutLeague: entity === 'teams' ? filters.includeTeamsWithoutLeague : undefined,
-      tiers: entity === 'leagues' ? [...filters.tiers] : undefined,
-      includeLeaguesWithoutTier:
-        entity === 'leagues' ? filters.includeLeaguesWithoutTier : undefined,
-      seasons: entity === 'players' ? undefined : [...filters.seasons],
-      countries: entity !== 'players' ? [...filters.countries] : undefined,
-      nationalities: entity === 'players' ? [...filters.nationalities] : undefined,
-      positions: entity === 'players' ? [...filters.positions] : undefined,
-      positionDetails: entity === 'players' ? [...filters.positionDetails] : undefined,
-      feet: entity === 'players' ? [...filters.feet] : undefined,
+      ...this.entityRequestFilters(entity, filters),
       statuses: [...filters.statuses],
       customBadgeIds: [...filters.customBadgeIds],
       statusAsOf: statusAsOf.toISOString(),
@@ -723,35 +738,50 @@ export class EntityTablePage {
     );
   }
 
-  private async deleteTeam(id: string): Promise<void> {
-    const deletingLastRowOnPage = this.rows().length === 1 && this.pageIndex() > 0;
-    const result = await this.api.deleteTeam(this.projectId, id);
-    if (!result.ok) {
-      this.snackBar.open(result.error.message, 'Dismiss', { duration: 6000 });
-      return;
+  private entityRequestFilters(entity: EntityKind, filters: EntityFilters): Partial<PageRequest> {
+    switch (entity) {
+      case 'teams':
+        return {
+          leagueId: filters.parentIds[0],
+          leagueIds: [...filters.parentIds],
+          includeTeamsWithoutLeague: filters.includeTeamsWithoutLeague,
+          seasons: [...filters.seasons],
+          countries: [...filters.countries],
+        };
+      case 'leagues':
+        return {
+          tiers: [...filters.tiers],
+          includeLeaguesWithoutTier: filters.includeLeaguesWithoutTier,
+          seasons: [...filters.seasons],
+          countries: [...filters.countries],
+        };
+      case 'players':
+        return {
+          teamId: filters.parentIds[0],
+          teamIds: [...filters.parentIds],
+          nationalities: [...filters.nationalities],
+          positions: [...filters.positions],
+          positionDetails: [...filters.positionDetails],
+          feet: [...filters.feet],
+        };
     }
-    if (deletingLastRowOnPage) this.pageIndex.update((pageIndex) => pageIndex - 1);
-    await this.loadFilterOptions();
-    await this.load();
-    this.snackBar.open('Team deleted.', 'Dismiss', { duration: 3000 });
   }
 
-  private async deleteLeague(id: string, mode: DeleteLeagueMode): Promise<void> {
-    const deletingLastRowOnPage = this.rows().length === 1 && this.pageIndex() > 0;
-    const result = await this.api.deleteLeague(this.projectId, id, mode);
-    if (!result.ok) {
-      this.snackBar.open(result.error.message, 'Dismiss', { duration: 6000 });
-      return;
-    }
-    if (deletingLastRowOnPage) this.pageIndex.update((pageIndex) => pageIndex - 1);
-    await this.loadFilterOptions();
-    await this.load();
-    this.snackBar.open('League deleted.', 'Dismiss', { duration: 3000 });
+  private deleteTeam(id: string): Promise<void> {
+    return this.deleteEntity(() => this.api.deleteTeam(this.projectId, id), 'Team');
   }
 
-  private async deletePlayer(id: string): Promise<void> {
+  private deleteLeague(id: string, mode: DeleteLeagueMode): Promise<void> {
+    return this.deleteEntity(() => this.api.deleteLeague(this.projectId, id, mode), 'League');
+  }
+
+  private deletePlayer(id: string): Promise<void> {
+    return this.deleteEntity(() => this.api.deletePlayer(this.projectId, id), 'Player');
+  }
+
+  private async deleteEntity(remove: () => Promise<Result<unknown>>, label: string): Promise<void> {
     const deletingLastRowOnPage = this.rows().length === 1 && this.pageIndex() > 0;
-    const result = await this.api.deletePlayer(this.projectId, id);
+    const result = await remove();
     if (!result.ok) {
       this.snackBar.open(result.error.message, 'Dismiss', { duration: 6000 });
       return;
@@ -759,7 +789,7 @@ export class EntityTablePage {
     if (deletingLastRowOnPage) this.pageIndex.update((pageIndex) => pageIndex - 1);
     await this.loadFilterOptions();
     await this.load();
-    this.snackBar.open('Player deleted.', 'Dismiss', { duration: 3000 });
+    this.snackBar.open(`${label} deleted.`, 'Dismiss', { duration: 3000 });
   }
 
   private async deleteSelectedEntities(
@@ -771,12 +801,7 @@ export class EntityTablePage {
     if (entity === 'leagues' && !leagueMode) return;
     this.bulkActionPending.set(true);
     const ids = selectedEntities.map(({ id }) => id);
-    const result =
-      entity === 'leagues'
-        ? await this.api.deleteLeagues(this.projectId, ids, leagueMode ?? 'league-only')
-        : entity === 'teams'
-          ? await this.api.deleteTeams(this.projectId, ids)
-          : await this.api.deletePlayers(this.projectId, ids);
+    const result = await this.deleteEntityBatch(entity, ids, leagueMode);
     this.bulkActionPending.set(false);
     if (!result.ok) {
       this.snackBar.open(result.error.message, 'Dismiss', { duration: 6000 });
@@ -796,6 +821,21 @@ export class EntityTablePage {
       'Dismiss',
       { duration: 3000 },
     );
+  }
+
+  private deleteEntityBatch(
+    entity: SelectableEntityKind,
+    ids: string[],
+    leagueMode?: DeleteLeagueMode,
+  ) {
+    switch (entity) {
+      case 'leagues':
+        return this.api.deleteLeagues(this.projectId, ids, leagueMode ?? 'league-only');
+      case 'teams':
+        return this.api.deleteTeams(this.projectId, ids);
+      case 'players':
+        return this.api.deletePlayers(this.projectId, ids);
+    }
   }
 
   private async updateSelectedCountries(
