@@ -510,10 +510,11 @@ export class CombinedTeamImportPage {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
-      for (const timer of Object.values(this.candidateSearchTimers)) {
-        if (timer) clearTimeout(timer);
-      }
-      for (const timer of Object.values(this.leagueSearchTimers)) {
+      const timers = [
+        ...Object.values(this.candidateSearchTimers),
+        ...Object.values(this.leagueSearchTimers),
+      ];
+      for (const timer of timers) {
         if (timer) clearTimeout(timer);
       }
       this.cancelAutomaticMatching();
@@ -738,7 +739,8 @@ export class CombinedTeamImportPage {
   protected separatePlayer(groupId: string, playerId: string): void {
     const group = this.matchGroups().find(({ id }) => id === groupId);
     const player = group?.players.find(({ id }) => id === playerId);
-    if (!group || !player || group.players.length < 2) return;
+    if (!group || !player) return;
+    if (group.players.length < 2) return;
 
     const remainingPlayers = group.players.filter(({ id }) => id !== playerId);
     const newGroup: PlayerMatchGroup = {
@@ -1002,27 +1004,35 @@ export class CombinedTeamImportPage {
 
   private formatReviewValue(field: string, value: ReviewValue): string {
     if (!hasValue(value)) return 'Empty';
-    if (playerDateFields.has(field as PlayerReviewField) && typeof value === 'string') {
-      return formatReferenceDate(value);
-    }
-    if (field === 'position' && typeof value === 'string' && value in positionBadgeDetails) {
+    return typeof value === 'string'
+      ? this.formatReviewText(field, value)
+      : this.formatReviewNumber(field, value);
+  }
+
+  private formatReviewText(field: string, value: string): string {
+    if (playerDateFields.has(field as PlayerReviewField)) return formatReferenceDate(value);
+    if (field === 'position' && value in positionBadgeDetails) {
       return positionBadgeDetails[value as PlayerPosition].label;
     }
-    if (field === 'foot' && typeof value === 'string' && value in footLabels) {
+    if (field === 'foot' && value in footLabels)
       return footLabels[value as keyof typeof footLabels];
+    if (field === 'countryCode2' || field === 'countryCode3') return value.toLocaleUpperCase('en');
+    return value;
+  }
+
+  private formatReviewNumber(field: string, value: number): string {
+    switch (field) {
+      case 'height':
+        return `${formatUiNumber(value)} cm`;
+      case 'weight':
+        return `${formatUiNumber(value)} kg`;
+      case 'marketValue':
+        return formatEuroCurrency(value);
+      case 'minutesPlayed':
+        return formatUiNumber(value);
+      default:
+        return String(value);
     }
-    if (field === 'height' && typeof value === 'number') return `${formatUiNumber(value)} cm`;
-    if (field === 'weight' && typeof value === 'number') return `${formatUiNumber(value)} kg`;
-    if (field === 'marketValue' && typeof value === 'number') {
-      return formatEuroCurrency(value);
-    }
-    if (field === 'minutesPlayed' && typeof value === 'number') {
-      return formatUiNumber(value);
-    }
-    if ((field === 'countryCode2' || field === 'countryCode3') && typeof value === 'string') {
-      return value.toLocaleUpperCase('en');
-    }
-    return String(value);
   }
 
   private movePlayerToGroup(
@@ -1035,7 +1045,8 @@ export class CombinedTeamImportPage {
     const sourceGroup = groups.find(({ id }) => id === sourceGroupId);
     const destinationGroup = groups.find(({ id }) => id === destinationGroupId);
     const player = sourceGroup?.players.find(({ id }) => id === playerId);
-    if (!sourceGroup || !destinationGroup || !player) return;
+    if (!sourceGroup || !destinationGroup) return;
+    if (!player) return;
 
     const displacedPlayer = destinationGroup.players.find(
       ({ sourceName }) => sourceName === player.sourceName,
@@ -1048,30 +1059,50 @@ export class CombinedTeamImportPage {
       ...destinationGroup.players.filter(({ id }) => id !== displacedPlayer?.id),
       player,
     ]);
+    this.replacePlayerGroups(groups, {
+      sourceGroupId,
+      destinationGroupId,
+      sourcePlayers,
+      destinationPlayers,
+    });
+    this.clearPlayerResolutions(sourceGroupId, destinationGroupId);
+    this.error.set('');
+
+    this.announcePlayerMove(player, displacedPlayer, destinationGroupId);
+  }
+
+  private announcePlayerMove(
+    player: PlayerSourceRecord,
+    displacedPlayer: PlayerSourceRecord | undefined,
+    destinationGroupId: string,
+  ): void {
+    const destinationRow = this.matchGroups().findIndex(({ id }) => id === destinationGroupId) + 1;
+    const message = displacedPlayer
+      ? `${player.name} swapped rows with ${displacedPlayer.name}.`
+      : `${player.name} moved to row ${destinationRow}.`;
+    void this.liveAnnouncer.announce(message);
+    this.focusPlayer(player.id);
+  }
+
+  private replacePlayerGroups(
+    groups: PlayerMatchGroup[],
+    {
+      sourceGroupId,
+      destinationGroupId,
+      sourcePlayers,
+      destinationPlayers,
+    }: {
+      sourceGroupId: string;
+      destinationGroupId: string;
+      sourcePlayers: PlayerSourceRecord[];
+      destinationPlayers: PlayerSourceRecord[];
+    },
+  ): void {
     this.matchGroups.set(
       groups.flatMap((group) => {
-        if (group.id === sourceGroupId) {
-          return sourcePlayers.length
-            ? [
-                {
-                  ...group,
-                  players: sourcePlayers,
-                  automatic: false,
-                  ambiguous: false,
-                },
-              ]
-            : [];
-        }
-        if (group.id === destinationGroupId) {
-          return [
-            {
-              ...group,
-              players: destinationPlayers,
-              automatic: false,
-              ambiguous: false,
-            },
-          ];
-        }
+        if (group.id === sourceGroupId) return this.updatedPlayerGroup(group, sourcePlayers);
+        if (group.id === destinationGroupId)
+          return this.updatedPlayerGroup(group, destinationPlayers);
         return [group];
       }),
     );
@@ -1082,15 +1113,13 @@ export class CombinedTeamImportPage {
         return next;
       });
     }
-    this.clearPlayerResolutions(sourceGroupId, destinationGroupId);
-    this.error.set('');
+  }
 
-    const destinationRow = this.matchGroups().findIndex(({ id }) => id === destinationGroupId) + 1;
-    const message = displacedPlayer
-      ? `${player.name} swapped rows with ${displacedPlayer.name}.`
-      : `${player.name} moved to row ${destinationRow}.`;
-    void this.liveAnnouncer.announce(message);
-    this.focusPlayer(player.id);
+  private updatedPlayerGroup(
+    group: PlayerMatchGroup,
+    players: PlayerSourceRecord[],
+  ): PlayerMatchGroup[] {
+    return players.length ? [{ ...group, players, automatic: false, ambiguous: false }] : [];
   }
 
   private orderPlayers(players: PlayerSourceRecord[]): PlayerSourceRecord[] {
@@ -1295,45 +1324,9 @@ export class CombinedTeamImportPage {
     this.autoMatching.set(true);
 
     const matches = await Promise.all(
-      targetSources.map(async (sourceName) => {
-        const searchTerms = this.automaticMatchSearchTerms(anchor.name);
-        const results = await Promise.all(
-          searchTerms.map((search) =>
-            this.api.listCombineTeamCandidates(
-              this.projectId,
-              search,
-              sourceName,
-              this.combinedTeamId() || undefined,
-              selectedLeagueIds[sourceName],
-            ),
-          ),
-        );
-        const failed = results.find((result) => !result.ok);
-        if (failed) {
-          return { sourceName, error: failed.error.message };
-        }
-
-        const candidateMap = new Map<string, CombineTeamCandidate>();
-        for (const candidate of this.candidates()[sourceName]) {
-          candidateMap.set(candidate.id, candidate);
-        }
-        for (const result of results) {
-          if (!result.ok) continue;
-          for (const candidate of result.value) candidateMap.set(candidate.id, candidate);
-        }
-        const candidates = [...candidateMap.values()];
-        const exactMatches = candidates.filter(
-          (candidate) =>
-            this.normalizeTeamName(candidate.name) === this.normalizeTeamName(anchor.name) &&
-            this.countriesAreCompatible(anchor, candidate) &&
-            !this.candidateDisabled(candidate),
-        );
-        return {
-          sourceName,
-          candidates,
-          match: exactMatches.length === 1 ? exactMatches[0] : undefined,
-        };
-      }),
+      targetSources.map((sourceName) =>
+        this.findAutomaticTeamMatch(sourceName, anchor, selectedLeagueIds[sourceName]),
+      ),
     );
 
     if (sequence !== this.automaticMatchSequence) return;
@@ -1347,6 +1340,14 @@ export class CombinedTeamImportPage {
       );
     }
 
+    this.applyAutomaticTeamMatches(anchorSourceName, matches);
+    this.autoMatching.set(false);
+  }
+
+  private applyAutomaticTeamMatches(
+    anchorSourceName: SourceName,
+    matches: Awaited<ReturnType<CombinedTeamImportPage['findAutomaticTeamMatch']>>[],
+  ): void {
     for (const result of matches) {
       if ('error' in result) continue;
       this.candidates.update((current) => ({
@@ -1355,28 +1356,85 @@ export class CombinedTeamImportPage {
       }));
       if (!result.match || this.selectedTeamIds()[result.sourceName]) continue;
 
-      const existingLeagueId = this.selectedLeagueIds()[result.sourceName];
-      this.selectedTeamIds.update((selected) => ({
-        ...selected,
-        [result.sourceName]: result.match?.id,
-      }));
-      this.teamSearches.update((searches) => ({
-        ...searches,
-        [result.sourceName]: result.match?.name ?? '',
-      }));
-      this.selectCandidateLeague(result.sourceName, result.match);
-      this.automaticTeamSelections.update((selections) => ({
-        ...selections,
-        [result.sourceName]: {
-          anchorSourceName,
-          teamId: result.match?.id ?? '',
-          ...(!existingLeagueId && result.match?.leagueId
-            ? { automaticLeagueId: result.match.leagueId }
-            : {}),
-        },
-      }));
+      this.applyAutomaticTeamMatch(anchorSourceName, result.sourceName, result.match);
     }
-    this.autoMatching.set(false);
+  }
+
+  private applyAutomaticTeamMatch(
+    anchorSourceName: SourceName,
+    sourceName: SourceName,
+    match: CombineTeamCandidate,
+  ): void {
+    const existingLeagueId = this.selectedLeagueIds()[sourceName];
+    this.selectedTeamIds.update((selected) => ({
+      ...selected,
+      [sourceName]: match.id,
+    }));
+    this.teamSearches.update((searches) => ({
+      ...searches,
+      [sourceName]: match.name,
+    }));
+    this.selectCandidateLeague(sourceName, match);
+    this.automaticTeamSelections.update((selections) => ({
+      ...selections,
+      [sourceName]: {
+        anchorSourceName,
+        teamId: match.id,
+        ...(!existingLeagueId && match.leagueId ? { automaticLeagueId: match.leagueId } : {}),
+      },
+    }));
+  }
+
+  private async findAutomaticTeamMatch(
+    sourceName: SourceName,
+    anchor: CombineTeamCandidate,
+    leagueId: string | undefined,
+  ) {
+    const searchTerms = this.automaticMatchSearchTerms(anchor.name);
+    const results = await Promise.all(
+      searchTerms.map((search) =>
+        this.api.listCombineTeamCandidates(
+          this.projectId,
+          search,
+          sourceName,
+          this.combinedTeamId() || undefined,
+          leagueId,
+        ),
+      ),
+    );
+    const failed = results.find((result) => !result.ok);
+    if (failed) {
+      return { sourceName, error: failed.error.message };
+    }
+
+    const candidateMap = new Map<string, CombineTeamCandidate>();
+    for (const candidate of this.candidates()[sourceName]) {
+      candidateMap.set(candidate.id, candidate);
+    }
+    for (const result of results) {
+      if (!result.ok) continue;
+      for (const candidate of result.value) candidateMap.set(candidate.id, candidate);
+    }
+    const candidates = [...candidateMap.values()];
+    const exactMatches = candidates.filter((candidate) =>
+      this.isAutomaticTeamMatch(anchor, candidate),
+    );
+    return {
+      sourceName,
+      candidates,
+      match: exactMatches.length === 1 ? exactMatches[0] : undefined,
+    };
+  }
+
+  private isAutomaticTeamMatch(
+    anchor: CombineTeamCandidate,
+    candidate: CombineTeamCandidate,
+  ): boolean {
+    return (
+      this.normalizeTeamName(candidate.name) === this.normalizeTeamName(anchor.name) &&
+      this.countriesAreCompatible(anchor, candidate) &&
+      !this.candidateDisabled(candidate)
+    );
   }
 
   private automaticMatchSearchTerms(name: string): string[] {
@@ -1403,17 +1461,25 @@ export class CombinedTeamImportPage {
     anchor: CombineTeamCandidate,
     candidate: CombineTeamCandidate,
   ): boolean {
-    const anchorCode3 = anchor.countryCode3?.toLocaleUpperCase('en');
-    const candidateCode3 = candidate.countryCode3?.toLocaleUpperCase('en');
+    const anchorCode3 = this.normalizeCountryCode(anchor.countryCode3);
+    const candidateCode3 = this.normalizeCountryCode(candidate.countryCode3);
     if (anchorCode3 && candidateCode3) return anchorCode3 === candidateCode3;
 
-    const anchorCode2 = anchor.countryCode2?.toLocaleUpperCase('en');
-    const candidateCode2 = candidate.countryCode2?.toLocaleUpperCase('en');
+    const anchorCode2 = this.normalizeCountryCode(anchor.countryCode2);
+    const candidateCode2 = this.normalizeCountryCode(candidate.countryCode2);
     if (anchorCode2 && candidateCode2) return anchorCode2 === candidateCode2;
 
-    const anchorHasCode = Boolean(anchorCode3 ?? anchorCode2);
-    const candidateHasCode = Boolean(candidateCode3 ?? candidateCode2);
+    const anchorHasCode = this.hasCountryCode(anchor);
+    const candidateHasCode = this.hasCountryCode(candidate);
     return !anchorHasCode || !candidateHasCode;
+  }
+
+  private normalizeCountryCode(code: string | undefined): string | undefined {
+    return code?.toLocaleUpperCase('en');
+  }
+
+  private hasCountryCode(candidate: CombineTeamCandidate): boolean {
+    return Boolean(candidate.countryCode3 ?? candidate.countryCode2);
   }
 
   private cancelAutomaticMatching(): void {
