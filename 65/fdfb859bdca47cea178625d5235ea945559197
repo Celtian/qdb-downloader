@@ -1,0 +1,34 @@
+tools/electron-downloader.cjs
+  s_df251f66e4898f::t_8357b5651377ad 1-28
+tools/vitest.config.ts
+  s_df251f66e4898f::t_8357b5651377ad 6-10
+forge.config.cjs
+  s_df251f66e4898f::t_8357b5651377ad 2,7
+tools/electron-downloader.d.cts
+  s_df251f66e4898f::t_8357b5651377ad 1-4
+package.json
+  s_df251f66e4898f::t_8357b5651377ad 99
+  s_df251f66e4898f::t_0b69e021f17c00 37
+tools/electron-downloader.test.ts
+  s_df251f66e4898f::t_eb910b3d200cb9 27,29-34,47,60,99-100,102,106,123
+  s_df251f66e4898f::t_8357b5651377ad 2-21,35-38,40-46,48-59,61-62,64-73,75-84,86-98,101,103-104,107-122,125-126
+  s_df251f66e4898f::t_e95e7ba6a0b12a 1,22-26,28,39,63,74,85,105,124
+bun.lock
+  s_df251f66e4898f::t_b5434ee29bfe5a 40,1858,2132-2133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "65fdfb859bdca47cea178625d5235ea945559197",
+  "prompts": {},
+  "sessions": {
+    "s_df251f66e4898f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a231d4-dccd-77a0-b590-c54da68ed18b",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Celtian <dominik.hladik@seznam.cz>"
+    }
+  }
+}
